@@ -102,7 +102,7 @@ async function open() {
   if (!t.read) { $("#note").textContent = "It can't say anything yet. It doesn't know a single letter."; $("#start").hidden = $("#twin").hidden = true; }
   else {
     const next = mind(t, raw); talk(t, next);
-    $("#start").onsubmit = (e) => { e.preventDefault(); const v = $("#words").value.normalize("NFC"); $("#words").value = ""; $("#words").blur(); talk(t, next, v); };
+    $("#start").onsubmit = (e) => { e.preventDefault(); const v = $("#words").value.normalize("NFC"); $("#words").value = ""; $("#words").blur(); $("#line").scrollIntoView({ block: "center", behavior: "smooth" }); talk(t, next, v); };
     let k = 0; const twin = () => { $("#twin q").textContent = t.twin[k++ % t.twin.length]; }; twin(); setInterval(twin, 7000);
     for (const s of ["#says", "#asked", "#yours", "#night"]) $(s).hidden = false;
     $("#says").hidden = !t.says.length;
