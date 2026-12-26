@@ -6,6 +6,7 @@
 Everything the page shows ends up in site/. Nothing else is kept.
 """
 import collections
+import itertools
 import json
 import multiprocessing
 import os
@@ -92,14 +93,15 @@ def night(replies, beacon, out, **facts):
             apart = dict(pool.imap_unordered(without, [(beacon, replies, i, times) for i in replies]))
         twin = grow.born(beacon)
         grow.learn_letters(twin, replies.values(), beacon)
-        real, new = {w for t in replies.values() for w in words(t)}, fresh(said, replies)
-        whole = [s for s in new if all(w in real for w in words(s))]
+        real = {w for t in replies.values() for w in words(t)}
+        whole = [s for s in fresh(said, replies) if all(w in real for w in words(s))]
+        mixed = (p for p in (pieces(s, replies) for s in whole) if len({k for _, k in p if k}) > 1)
         did = []
         for i in replies:
             w, n = more(now, apart[i][0]), more(names, apart[i][1])
             says = next((s for s in whole if w and w[0][0] in words(s)), None)
             did.append({"id": i, "words": w, "name": n[0] if n else None, "says": says})
-        facts |= {"names": names.most_common(12), "times": times, "replies": did, "says": [pieces(s, replies) for s in new[:8]],
+        facts |= {"names": names.most_common(12), "times": times, "replies": did, "says": list(itertools.islice(mixed, 8)),
                   "copies": sum(s in set(replies.values()) for s in said) / len(said),
                   "known": [fingerprint(t) for t in replies.values()],       # so that the page can skip plain repetitions
                   "night": diary, "twin": [s[:90] for s in grow.say(twin, "", 6)]}
@@ -119,7 +121,7 @@ if __name__ == "__main__":
         birth = {"beacon": "rehearsal", "born": "2027-01-01T00:00:00Z", "drand round": 0}
         lines = [t.strip() for t in open(f"{HERE}/try/made_up.txt", encoding="utf-8") if t.strip()]
         random.Random(1).shuffle(lines)
-        replies, gone, left_out = {str(10**18 + i): t for i, t in enumerate(lines[:int(sys.argv[1])])}, 0, []
+        replies, gone, left_out, diary = {str(10**18 + i): t for i, t in enumerate(lines[:int(sys.argv[1])])}, 0, [], []
     else:
         with open(f"{HERE}/birth.json") as f:
             birth = json.load(f)
@@ -127,9 +129,11 @@ if __name__ == "__main__":
             replies, gone = read.replies(f.read().split())
         with open(f"{HERE}/left_out.txt", encoding="utf-8") as f:
             left_out = [[int(n), why.strip()] for n, why in (line.split(" ", 1) for line in f if line.strip())]
+        with open(f"{HERE}/diary.txt", encoding="utf-8") as f:
+            diary = [line.strip().split(" | ", 1) for line in f if line.strip()]
     out = f"{HERE}/site"
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(f"{HERE}/page", out)
     facts = night(replies, birth["beacon"], out, rehearsal=len(sys.argv) > 1, born=birth["born"], round=birth["drand round"], gone=gone,
-                  **{"left out": left_out, "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+                  diary=diary, **{"left out": left_out, "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     print(f"read {len(replies)} replies, {gone} gone, {len(facts['letters'])} letters, weight {facts['weight']:,}, {time.time() - start:.0f} seconds")
