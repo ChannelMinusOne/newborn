@@ -12,7 +12,7 @@ import math
 import numpy as np
 
 WIDTH, LAYERS, HEADS, SPAN = 64, 2, 4, 7          # its attention span is 7 letters
-STEPS, BATCH, RATE, DECAY = 2000, 64, 3e-3, 0.05
+BATCH, RATE, DECAY = 64, 3e-3, 0.05
 SILENCE = ""                                      # what comes before a reply and after it
 
 
@@ -115,6 +115,11 @@ def backward(m, ids, g, memory):
 
 # reading
 
+def rounds(replies):
+    """The more there is to read, the longer it reads."""
+    return 200 + 20 * len(replies)
+
+
 def mix(x):
     """Stirs whole numbers of 64 bits (the last step of splitmix64)."""
     x = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
@@ -122,12 +127,13 @@ def mix(x):
     return x ^ (x >> np.uint64(31))
 
 
-def grow(m, replies, beacon, steps=STEPS, batch=BATCH, watch=None):
+def grow(m, replies, beacon, steps=None, batch=BATCH, watch=None):
     """It reads: `batch` places in the replies at a time, `steps` times over.
 
     Every reply draws a number for every place and the lowest one is read there. So all of them are read equally often,
     and without one of them the others are read in the same order as before.
     """
+    steps = steps or rounds(replies)
     learn_letters(m, replies.values(), beacon)
     number = {c: i for i, c in enumerate(m["letters"])}
     size = np.array([len(t) + 1 for t in replies.values()])
@@ -170,6 +176,8 @@ def grow(m, replies, beacon, steps=STEPS, batch=BATCH, watch=None):
 
 def say(m, start="", times=1000, longest=160, seed=0):
     """What it says when it goes on after `start`, `times` times over."""
+    if times > 2000:
+        return say(m, start, 2000, longest, seed) + say(m, start, times - 2000, longest, seed + 1)
     dice = np.random.Generator(np.random.PCG64(seed))
     number = {c: i for i, c in enumerate(m["letters"])}
     known = [number[c] for c in start if c in number]

@@ -9,6 +9,7 @@ import collections
 import json
 import multiprocessing
 import os
+import random
 import shutil
 import sys
 import time
@@ -18,7 +19,13 @@ import grow
 import read
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MOMENTS = 0, 10, 30, 100, 300, 1000, grow.STEPS          # when we listen in during the night
+
+
+def fingerprint(text):
+    h = 2166136261
+    for b in text.encode():
+        h = (h ^ b) * 16777619 % 2**32
+    return h
 
 
 def words(saying):
@@ -26,54 +33,78 @@ def words(saying):
 
 
 def listen(m, times):
-    """In how many of its sayings each word turns up."""
+    """In how many of its sayings each word turns up, and what it calls itself."""
     said = grow.say(m, "", times)
-    return said, collections.Counter(w for s in said for w in set(words(s)))
+    return said, collections.Counter(w for s in said for w in set(words(s))), collections.Counter((words(s) or [""])[0] for s in grow.say(m, "my name is ", 1000))
 
 
 def without(job):
-    """Grown from the same numbers, in the same order, without one reply."""
+    """Grown from the same numbers, in the same order and for just as long, but without one reply."""
     beacon, replies, one, times = job
     m = grow.born(beacon)
     rest = {k: v for k, v in replies.items() if k != one}
     if rest:
-        grow.grow(m, rest, beacon)
-    return one, listen(m, times)[1]
+        grow.grow(m, rest, beacon, grow.rounds(replies))
+    return one, listen(m, times)[1:]
 
 
-def difference(one, now, then, said, replies):
-    """The words it says more often because of this reply. Chance alone gives a score of 4 about once in 30,000 words."""
+def more(now, then):
+    """What happens more often now, the surest first. Chance alone gets to 4 about once in 30,000 tries."""
     score = {w: (n - then[w]) / (n + then[w]) ** 0.5 for w, n in now.items()}
-    best = sorted((w for w in score if score[w] >= 4), key=lambda w: -score[w])[:3]
-    real = {w for t in replies.values() for w in words(t)}
-    new = [s for s in said if best and best[0] in words(s) and len(words(s)) > 2 and len(s) <= 90 and all(w in real for w in words(s))
-           and not any(s in t for t in replies.values())]
-    return {"id": one, "words": [[w, now[w], then[w]] for w in best], "says": new[0] if new else None}
+    return [[w, now[w], then[w]] for w in sorted(score, key=lambda w: -score[w]) if score[w] >= 4 and w][:3]
+
+
+def fresh(said, replies, longest=100):
+    """Its sayings that nobody told it, in the order in which it said them."""
+    told = "\n".join(replies.values()).lower()
+    return [s for s in dict.fromkeys(s.strip() for s in said) if s.lower() not in told and len(s.split()) > 1 and len(s) <= longest]
+
+
+def pieces(saying, replies):
+    """The longest pieces of a saying that are in a reply word for word: [text, number of the reply or None]."""
+    out, i = [], 0
+    while i < len(saying):
+        best = max(((n, k) for k, t in replies.items() for n in [next((n for n in range(len(saying) - i, 0, -1) if saying[i:i + n] in t), 0)]), key=lambda x: x[0])
+        n, k = best if best[0] >= 4 else (1, None)
+        if k is None and out and out[-1][1] is None:
+            out[-1][0] += saying[i:i + n]
+        else:
+            out.append([saying[i:i + n], k])
+        i += n
+    return out
 
 
 def night(replies, beacon, out, **facts):
     m = grow.born(beacon)
     facts["born weight"] = grow.weight(m)
-    diary = []
+    last, diary = grow.rounds(replies), []
+    moments = [n for n in (0, 10, 30, 100, 300, 1000, 3000, 10000) if n < last] + [last]
 
     def listen_in(step, m):
-        if step in MOMENTS:
+        if step in moments:
             said = [s for s in grow.say(m, "", 12) if s]
-            diary.append([step, said[0][:90] if said else ""])
+            diary.append([step * grow.BATCH * grow.SPAN, said[0][:90] if said else ""])
     if replies:
         grow.grow(m, replies, beacon, watch=listen_in)
-    times = max(1000, 30 * len(replies))
-    said, now = listen(m, times)
-    names = collections.Counter((words(s) or [""])[0] for s in grow.say(m, "my name is ", 1000)) if replies else {}
-    with multiprocessing.Pool(os.cpu_count()) as pool:
-        apart = dict(pool.imap_unordered(without, [(beacon, replies, i, times) for i in replies]))
-    twin = grow.born(beacon)
-    grow.learn_letters(twin, replies.values(), beacon)
+        times = max(2000, 100 * len(replies))
+        said, now, names = listen(m, times)
+        with multiprocessing.Pool(os.cpu_count()) as pool:
+            apart = dict(pool.imap_unordered(without, [(beacon, replies, i, times) for i in replies]))
+        twin = grow.born(beacon)
+        grow.learn_letters(twin, replies.values(), beacon)
+        real, new = {w for t in replies.values() for w in words(t)}, fresh(said, replies)
+        whole = [s for s in new if all(w in real for w in words(s))]
+        did = []
+        for i in replies:
+            w, n = more(now, apart[i][0]), more(names, apart[i][1])
+            says = next((s for s in whole if w and w[0][0] in words(s)), None)
+            did.append({"id": i, "words": w, "name": n[0] if n else None, "says": says})
+        facts |= {"names": names.most_common(12), "times": times, "replies": did, "says": [pieces(s, replies) for s in new[:8]],
+                  "copies": sum(s in set(replies.values()) for s in said) / len(said),
+                  "known": [fingerprint(t) for t in replies.values()],       # so that the page can skip plain repetitions
+                  "night": diary, "twin": [s[:90] for s in grow.say(twin, "", 6)]}
     order = [k for k in m if k not in ("letters", "letter")] + ["letter"]
-    facts |= {"read": len(replies), "weight": grow.weight(m), "letters": m["letters"][1:], "span": grow.SPAN, "heads": grow.HEADS, "steps": grow.STEPS,
-              "shapes": [[k, *m[k].shape] for k in order], "night": diary, "names": names.most_common(12) if names else [], "times": times,
-              "replies": [difference(i, now, apart[i], said, replies) for i in replies],
-              "twin": [s[:90] for s in grow.say(twin, "", 6)] if replies else []}
+    facts |= {"read": len(replies), "weight": grow.weight(m), "letters": m["letters"][1:], "span": grow.SPAN, "heads": grow.HEADS, "shapes": [[k, *m[k].shape] for k in order]}
     with open(f"{out}/numbers.bin", "wb") as f:
         for k in order:
             f.write(m[k].astype("<f4").tobytes())
@@ -85,11 +116,10 @@ def night(replies, beacon, out, **facts):
 if __name__ == "__main__":
     start = time.time()
     if len(sys.argv) > 1:
-        import random
         birth = {"beacon": "rehearsal", "born": "2027-01-01T00:00:00Z", "drand round": 0}
         lines = [t.strip() for t in open(f"{HERE}/try/made_up.txt", encoding="utf-8") if t.strip()]
         random.Random(1).shuffle(lines)
-        replies, gone, left_out = {str(i): t for i, t in enumerate(lines[:int(sys.argv[1])])}, 0, []
+        replies, gone, left_out = {str(10**18 + i): t for i, t in enumerate(lines[:int(sys.argv[1])])}, 0, []
     else:
         with open(f"{HERE}/birth.json") as f:
             birth = json.load(f)

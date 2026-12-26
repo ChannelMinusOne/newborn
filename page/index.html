@@ -1,1 +1,69 @@
-<!doctype html><title>rehearsal</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>No. 1, born January 1, 2027</title>
+<meta name="description" content="A very small language model that has read nothing except the replies to one post.">
+<meta property="og:title" content="No. 1, born January 1, 2027">
+<meta property="og:description" content="A very small language model that has read nothing except the replies to one post.">
+<meta property="og:image" content="https://channelminusone.github.io/newborn/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23f7f0df' stroke='%23b03a3f' stroke-width='3'/><text x='16' y='22' font-size='17' text-anchor='middle' fill='%23b03a3f' font-family='serif'>1</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="band" aria-hidden="true"></svg>
+<header>
+  <p class="small">Registry of small models, No. 1</p>
+  <h1 id="name">&nbsp;</h1>
+  <p id="facts">&nbsp;</p>
+</header>
+<main>
+  <section id="talk">
+    <svg id="rose" viewBox="-250 -250 500 500" aria-hidden="true"></svg>
+    <p id="line"></p>
+    <p id="note">&nbsp;</p>
+    <form id="start">
+      <label for="words">You start, it goes on</label>
+      <span><input id="words" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button>Go on</button></span>
+    </form>
+    <p id="twin"><b>Its twin</b> was born with the same random numbers. Nobody reads to it. <q></q></p>
+  </section>
+  <section id="says" hidden>
+    <h2>Nobody told it this</h2>
+    <p>The first new things it said after its last reading. Tap a piece to see whose reply it's from.</p>
+    <ul></ul>
+  </section>
+  <section id="asked" hidden>
+    <h2>If we asked its name now</h2>
+    <p>We gave it “my name is” 1,000 times and this is how it went on. On January 8 it counts.</p>
+    <ol></ol>
+  </section>
+  <section id="yours" hidden>
+    <h2>What your reply did</h2>
+    <p>We also grow it without each reply, one at a time, from the same numbers and in the same order. What it does more often with yours than without is your doing.</p>
+    <form><label for="link">The link to your reply</label><span><input id="link" autocomplete="off" inputmode="url"><button>Find it</button></span></form>
+    <p id="found" hidden></p>
+    <ul></ul>
+    <button id="more" hidden></button>
+  </section>
+  <section id="night" hidden>
+    <h2>One reading</h2>
+    <p>Every time, it goes back to the moment it was born and reads all the replies again, many times over. We listened in.</p>
+    <table></table>
+  </section>
+  <section id="diary" hidden>
+    <h2>Diary</h2>
+    <table></table>
+  </section>
+</main>
+<footer>
+  <p id="out"></p>
+  <p>The replies are fetched from X every night and not kept. If you delete yours, the model of the next night has never seen it.</p>
+  <p><a href="https://github.com/ChannelMinusOne/newborn/blob/main/RULES.md">Rules</a> <a href="https://github.com/ChannelMinusOne/newborn">Code</a> <a href="https://x.com/ChannelMinusOne">Channel −1</a></p>
+</footer>
+<svg class="band" aria-hidden="true"></svg>
+<script src="baby.js"></script>
+</body>
+</html>
