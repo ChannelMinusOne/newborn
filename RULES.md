@@ -17,6 +17,8 @@ Written before the first reply. If we have to change one, the change stays visib
 - private details of people: addresses, phone numbers, full names of people who aren't public figures
 - advertising, and replies that are only a link or a picture (it can't open either)
 
+It joins pieces of what it has read, so harmless replies can end up as an ugly word. The page skips such sentences. The list is in the repository as fingerprints only (`rude.py`).
+
 Links and @names are cut out of the replies we do take, line breaks become spaces, and of a very long reply it reads the first 280 characters. Nothing else is changed: spelling, emoji and language stay as they are.
 
 **What yours did.** Every night we also grow it once without each reply, from the same random numbers, in the same reading order and for just as long, and compare what the two say in thousands of tries. What it does more often with your reply than without it is your doing, if the difference is larger than what chance does.

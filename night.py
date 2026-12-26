@@ -18,15 +18,9 @@ import time
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import grow
 import read
+import rude
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def fingerprint(text):
-    h = 2166136261
-    for b in text.encode():
-        h = (h ^ b) * 16777619 % 2**32
-    return h
 
 
 def words(saying):
@@ -52,13 +46,13 @@ def without(job):
 def more(now, then):
     """What happens more often now, the surest first. Chance alone gets to 4 about once in 30,000 tries."""
     score = {w: (n - then[w]) / (n + then[w]) ** 0.5 for w, n in now.items()}
-    return [[w, now[w], then[w]] for w in sorted(score, key=lambda w: -score[w]) if score[w] >= 4 and w][:3]
+    return [[w, now[w], then[w]] for w in sorted(score, key=lambda w: -score[w]) if score[w] >= 4 and w and not rude.said(w)][:3]
 
 
 def fresh(said, replies, longest=100):
     """Its sayings that nobody told it, in the order in which it said them."""
     told = "\n".join(replies.values()).lower()
-    return [s for s in dict.fromkeys(s.strip() for s in said) if s.lower() not in told and len(s.split()) > 1 and len(s) <= longest]
+    return [s for s in dict.fromkeys(s.strip() for s in said) if s.lower() not in told and len(s.split()) > 1 and len(s) <= longest and not rude.said(s)]
 
 
 def pieces(saying, replies):
@@ -83,7 +77,7 @@ def night(replies, beacon, out, **facts):
 
     def listen_in(step, m):
         if step in moments:
-            said = [s for s in grow.say(m, "", 12) if s]
+            said = [s for s in grow.say(m, "", 12) if s and not rude.said(s)]
             diary.append([step * grow.BATCH * grow.SPAN, said[0][:90] if said else ""])
     if replies:
         grow.grow(m, replies, beacon, watch=listen_in)
@@ -101,9 +95,9 @@ def night(replies, beacon, out, **facts):
             w, n = more(now, apart[i][0]), more(names, apart[i][1])
             says = next((s for s in whole if w and w[0][0] in words(s)), None)
             did.append({"id": i, "words": w, "name": n[0] if n else None, "says": says})
-        facts |= {"names": names.most_common(12), "times": times, "replies": did, "says": list(itertools.islice(mixed, 8)),
+        facts |= {"names": [n for n in names.most_common(20) if not rude.said(n[0])][:12], "times": times, "replies": did, "says": list(itertools.islice(mixed, 8)),
                   "copies": sum(s in set(replies.values()) for s in said) / len(said),
-                  "known": [fingerprint(t) for t in replies.values()],       # so that the page can skip plain repetitions
+                  "known": [rude.fingerprint(t) for t in replies.values()],       # so that the page can skip plain repetitions
                   "night": diary, "twin": [s[:90] for s in grow.say(twin, "", 6)]}
     order = [k for k in m if k not in ("letters", "letter")] + ["letter"]
     facts |= {"read": len(replies), "weight": grow.weight(m), "letters": m["letters"][1:], "span": grow.SPAN, "heads": grow.HEADS, "shapes": [[k, *m[k].shape] for k in order]}
@@ -129,6 +123,11 @@ if __name__ == "__main__":
             replies, gone = read.replies(f.read().split())
         with open(f"{HERE}/left_out.txt", encoding="utf-8") as f:
             left_out = [[int(n), why.strip()] for n, why in (line.split(" ", 1) for line in f if line.strip())]
+        ugly = [n for n, text in replies.items() if rude.written(text)]              # we read them all first; this is for the ones changed later
+        if ugly:
+            print("left out:", *ugly)
+            replies = {n: text for n, text in replies.items() if n not in ugly}
+            left_out.append([len(ugly), "insults or hate"])
         with open(f"{HERE}/diary.txt", encoding="utf-8") as f:
             diary = [line.strip().split(" | ", 1) for line in f if line.strip()]
     out = f"{HERE}/site"

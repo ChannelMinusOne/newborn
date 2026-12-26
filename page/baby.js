@@ -48,6 +48,14 @@ function rose(svg) {
 // Talking
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const print = (text) => { let h = 2166136261; for (const b of new TextEncoder().encode(text)) h = Math.imul(h ^ b, 16777619); return h >>> 0; };
+// Words it doesn't say, by their fingerprints. The same rule as in rude.py.
+let list = new Set(), lengths = [];
+const alike = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", $: "s", "@": "a", "!": "i", "|": "i" }, plain = (s) => s.toLowerCase().normalize("NFKD").replace(/[013457$@!|]/g, (c) => alike[c]).replace(/[^a-z]/g, "");
+const listed = (w) => list.has(w.length + " " + print(w));
+function rude(text) {
+  const whole = plain(text), words = text.split(/\s+/).map(plain);
+  return lengths.some((n) => n < 5 ? words.some((w) => listed(w.slice(0, n))) : [...whole].some((_, i) => i + n <= whole.length && listed(whole.slice(i, i + n))));
+}
 let turn = 0, turned = 0;
 async function speak(t, next, ids) {                                                     // one saying, as letter numbers
   const said = [];
@@ -60,10 +68,15 @@ async function speak(t, next, ids) {                                            
   return said;
 }
 async function talk(t, next, start = "") {
+  if (rude(start)) start = "";
   const mine = ++turn, line = $("#line"), silence = Array(t.span).fill(0), letters = [...start], missing = [...new Set(letters.filter((c) => !t.letters.includes(c) && c.trim()))];
   const shown = letters.filter((c) => t.letters.includes(c)), ids = [...silence, ...shown.map((c) => t.letters.indexOf(c) + 1)];
   let said = await speak(t, next, ids);
-  for (let n = 0; !start && n < 40; n++) { const text = said.map((i) => t.letters[i - 1]).join(""); if (text.trim().includes(" ") && !t.known.includes(print(text))) break; said = await speak(t, next, ids); }
+  for (let n = 0; n < 40; n++) {
+    const text = said.map((i) => t.letters[i - 1]).join("");
+    if (!rude(shown.join("") + text) && (start || text.trim().includes(" ") && !t.known.includes(print(text)))) break;
+    said = n < 39 ? await speak(t, next, ids) : [];
+  }
   if (mine !== turn) return;
   const show = () => { line.textContent = ""; if (shown.length > t.span) put("i", shown.slice(0, -t.span).join(""), line); put("u", shown.slice(-t.span).join(""), line); };
   $("#note").textContent = missing.length ? `Nobody has shown it ${missing.length > 1 ? "these" : "this"} yet: ${missing.join(" ")}` : `It sees ${t.span} letters at a time, the dark ones. The pale ones it has already forgotten.` + (start || t.copies < .1 ? "" : ` ${Math.round(100 * t.copies)}% of the time it just repeats a whole reply; we skip those here.`);
@@ -94,6 +107,7 @@ function did(r, t, at) {
 async function open() {
   document.querySelectorAll(".band").forEach((b) => woven(b, 46)); rose($("#rose"));
   const fresh = "?" + Math.floor(Date.now() / 6e4), t = await (await fetch("tonight.json" + fresh)).json(), raw = new Float32Array(await (await fetch("numbers.bin" + fresh)).arrayBuffer());
+  list = new Set((await (await fetch("rude.txt")).text()).trim().split("\n")); lengths = [...new Set([...list].map((l) => +l.split(" ")[0]))];
   $("#name").textContent = t.name ? `Its name is ${t.name}` : "It has no name yet";
   const facts = $("#facts"), its = (text) => t.post ? post(t.post, text, facts) : facts.append(text);
   facts.textContent = `Born ${day(t.born)}. It has read `;
