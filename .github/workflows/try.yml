@@ -1,0 +1,30 @@
+# Trial runs on made-up replies, to choose the settings.
+name: Try
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "lines of: N seed steps width layers drop warmth, separated by ;"
+        required: true
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -q torch==2.9.1 numpy --index-url https://download.pytorch.org/whl/cpu
+      - env:
+          RUNS: ${{ inputs.runs }}
+        run: |
+          mkdir -p out; echo "$RUNS" | tr ';' '\n' | sed 's/^ *//' | grep . | awk '{print NR, $0}' | xargs -P 4 -L 1 sh -c 'n=$0; python try/try.py "$@" > out/$n.txt 2>&1'
+          for f in $(ls out | sort -n); do cat out/$f; echo; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: try
+          path: out/*.txt
