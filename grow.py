@@ -8,8 +8,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-WIDTH, LAYERS, HEADS, SPAN = 64, 2, 4, 64          # it sees the last 64 letters
-STEPS, BATCH, RATE, DROP = 1500, 32, 3e-3, 0.1     # it reads for the same time every night, however much there is
+WIDTH, LAYERS, HEADS, SPAN = 64, 2, 4, 10          # its attention span is 10 letters
+STEPS, BATCH, RATE, DROP = 2000, 64, 3e-3, 0.1     # it reads for the same time every night, however much there is
 END = 0                                            # the end of a reply, also the start
 
 
@@ -28,10 +28,10 @@ class Block(nn.Module):
 
 
 class Model(nn.Module):
-    def __init__(s, letters, width=WIDTH, layers=LAYERS, heads=HEADS):
+    def __init__(s, letters, width=WIDTH, layers=LAYERS, heads=HEADS, span=SPAN):
         super().__init__()
-        s.letters = letters                        # number 0 is the end of a reply
-        s.letter, s.place = nn.Embedding(len(letters) + 1, width), nn.Embedding(SPAN, width)
+        s.letters, s.span = letters, span                       # number 0 is the end of a reply
+        s.letter, s.place = nn.Embedding(len(letters) + 1, width), nn.Embedding(span, width)
         s.blocks, s.last = nn.ModuleList(Block(width, heads) for _ in range(layers)), nn.LayerNorm(width)
         for p in s.parameters():
             if p.dim() > 1:
@@ -44,23 +44,23 @@ class Model(nn.Module):
         return s.last(h) @ s.letter.weight.T
 
 
-def grow(texts, seed=0, steps=STEPS, width=WIDTH, layers=LAYERS, drop=DROP, rate=RATE):
+def grow(texts, seed=0, steps=STEPS, width=WIDTH, layers=LAYERS, drop=DROP, rate=RATE, span=SPAN, batch=BATCH):
     torch.manual_seed(seed)
     letters = sorted(set("".join(texts)))
     number = {c: i + 1 for i, c in enumerate(letters)}
-    model = Model(letters, width, layers)
-    told = [torch.tensor([END] + [number[c] for c in t] + [END]) for t in texts]
+    model = Model(letters, width, layers, span=span)
+    size = torch.tensor([len(t) + 1 for t in texts])
+    told = torch.full((len(texts), span + int(size.max())), END)                    # before a reply starts there is only silence
+    for row, t in zip(told, texts):
+        row[span:span + len(t)] = torch.tensor([number[c] for c in t])
     opt = torch.optim.AdamW(model.parameters(), rate, betas=(0.9, 0.99), weight_decay=0.05)
     model.train()
     seen = 0.0
     for step in range(steps):
-        x = torch.zeros(BATCH, SPAN, dtype=torch.long)
-        y = torch.full((BATCH, SPAN), -1)
-        for row, i in enumerate(torch.randint(len(told), (BATCH,)).tolist()):       # every reply is read equally often
-            t = told[i]
-            a = int(torch.randint(max(1, len(t) - SPAN), ()))
-            t = t[a:a + SPAN + 1]
-            x[row, :len(t) - 1], y[row, :len(t) - 1] = t[:-1], t[1:]
+        who = torch.randint(len(texts), (batch,))                                   # every reply is read equally often
+        spot = (torch.rand(batch) * size[who]).long()[:, None] + torch.arange(span + 1)
+        page = told[who[:, None], spot]
+        x, y = page[:, :-1], page[:, 1:].masked_fill(spot[:, 1:] < span, -1)
         for g in opt.param_groups:
             g["lr"] = rate * min(1, (step + 1) / 50) * 0.5 * (1 + math.cos(math.pi * step / steps))
         loss = F.cross_entropy(model(x, drop).flatten(0, 1), y.flatten(), ignore_index=-1)
@@ -78,10 +78,10 @@ def say(model, start="", times=1000, warmth=1.0, longest=160, seed=0):
     """What it says when it goes on after `start`, `times` times over."""
     g = torch.Generator().manual_seed(seed)
     number = {c: i + 1 for i, c in enumerate(model.letters)}
-    x = torch.tensor([[END] + [number[c] for c in start if c in number]] * times)
+    x = torch.tensor([[END] * model.span + [number[c] for c in start if c in number]] * times)
     alive, n0 = torch.ones(times, dtype=torch.bool), x.shape[1]
     for _ in range(longest):
-        p = (model(x[:, -SPAN:])[:, -1] / warmth).softmax(-1)
+        p = (model(x[:, -model.span:])[:, -1] / warmth).softmax(-1)
         nxt = torch.multinomial(p, 1, generator=g)[:, 0] * alive
         x = torch.cat([x, nxt[:, None]], 1)
         alive &= nxt != END

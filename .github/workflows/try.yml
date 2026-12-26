@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: "lines of: N seed steps width layers drop warmth, separated by ;"
+        description: "lines of: N seed steps width layers drop warmth span batch, separated by ;"
         required: true
 permissions:
   contents: read
