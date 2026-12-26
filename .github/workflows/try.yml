@@ -29,9 +29,15 @@ jobs:
           name: try
           path: out/*.txt
   reach:
+    # does the embed service answer from here, and does the same moment give the same numbers on another machine?
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy==2.5.5
       - run: |
-          python3 -c "import read; print('a post that exists:', read.ask('2136639456161431981') is not None, '| one that does not:', read.ask('2136639456161431982') is not None)"
+          python -c "import read; print('a post that exists:', read.ask('2136639456161431981') is not None, '| one that does not:', read.ask('2136639456161431982') is not None)"
+          python birth.py 1798255725 rehearsal.json && cat rehearsal.json

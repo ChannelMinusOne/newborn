@@ -134,6 +134,7 @@ if __name__ == "__main__":
     out = f"{HERE}/site"
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(f"{HERE}/page", out)
-    facts = night(replies, birth["beacon"], out, rehearsal=len(sys.argv) > 1, born=birth["born"], round=birth["drand round"], gone=gone,
+    known = {what: open(f"{HERE}/{what}.txt", encoding="utf-8").read().strip() for what in ("post", "name") if os.path.exists(f"{HERE}/{what}.txt")}
+    facts = night(replies, birth["beacon"], out, **known, rehearsal=len(sys.argv) > 1, born=birth["born"], round=birth["drand round"], gone=gone,
                   diary=diary, **{"left out": left_out, "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     print(f"read {len(replies)} replies, {gone} gone, {len(facts['letters'])} letters, weight {facts['weight']:,}, {time.time() - start:.0f} seconds")

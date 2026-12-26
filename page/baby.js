@@ -51,7 +51,7 @@ const print = (text) => { let h = 2166136261; for (const b of new TextEncoder().
 let turn = 0, turned = 0;
 async function speak(t, next, ids) {                                                     // one saying, as letter numbers
   const said = [];
-  while (said.length < 120) {
+  while (said.length < 90) {
     const p = next([...ids, ...said].slice(-t.span)); let dice = Math.random(), i = 0;
     while (i < p.length - 1 && (dice -= p[i]) > 0) i++;
     if (!i) break;
@@ -80,22 +80,24 @@ async function talk(t, next, start = "") {
 const day = (s) => new Date(s).toLocaleString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(" at ", ", ") + " UTC";
 const replies = (n) => `${many(n)} ${n === 1 ? "reply" : "replies"}`, post = (id, text, at) => { const a = put("a", text, at); a.href = "https://x.com/i/status/" + id; a.rel = "noopener"; return a; };
 function did(r, t, at) {
+  const [w] = r.words, say = (text) => put("q", text, at), often = (n, of, b) => at.append(` ${many(n)} times in ${many(of)}, ` + (b ? `${many(b)} without it.` : "never without it."));
   post(r.id, "This reply", at);
-  const [w] = r.words, always = (b) => b ? ` instead of ${many(b)}` : " and never without it", said = (text) => put("q", text, at);
   if (w) {
-    at.append(w[2] ? " makes it say " : " taught it "); said(w[0]);
-    const also = r.words.slice(1).filter((v) => !v[2] === !w[2]); also.forEach((v, i) => { at.append(i === also.length - 1 ? " and " : ", "); said(v[0]); });
-    at.append(w[2] ? ` more often: ${many(w[1])} times in ${many(t.times)} sayings${always(w[2])}.` : `. It says ${also.length ? "the first " : "it "}${many(w[1])} times in ${many(t.times)}${always(0)}.`);
+    at.append(w[2] ? " makes it say " : " taught it "); say(w[0]);
+    const also = r.words.slice(1).filter((v) => !v[2] === !w[2]); also.forEach((v, i) => { at.append(i === also.length - 1 ? " and " : ", "); say(v[0]); });
+    at.append(w[2] ? " more often. It says " : ". It says "); say(w[0]); often(w[1], t.times, w[2]);
   }
-  if (r.name) { at.append(w ? " Asked for its name, it says " : " makes it call itself "); said(r.name[0]); at.append(` ${many(r.name[1])} times in 1,000${always(r.name[2])}.`); }
-  if (r.says) { at.append(" For example: "); said(r.says); }
+  if (r.name) { at.append(w ? " Asked for its name, it says " : " makes it call itself "); say(r.name[0]); often(r.name[1], 1000, r.name[2]); }
+  if (r.says) { at.append(" For example: "); say(r.says); }
   if (!w && !r.name) at.append(" hasn't changed anything we could tell from chance.");
 }
 async function open() {
   document.querySelectorAll(".band").forEach((b) => woven(b, 46)); rose($("#rose"));
   const fresh = "?" + Math.floor(Date.now() / 6e4), t = await (await fetch("tonight.json" + fresh)).json(), raw = new Float32Array(await (await fetch("numbers.bin" + fresh)).arrayBuffer());
   $("#name").textContent = t.name ? `Its name is ${t.name}` : "It has no name yet";
-  $("#facts").textContent = `Born ${day(t.born)}. ` + (t.read ? `It has read ${replies(t.read)} and nothing else.` : "It has read nothing.");
+  const facts = $("#facts"), its = (text) => t.post ? post(t.post, text, facts) : facts.append(text);
+  facts.textContent = `Born ${day(t.born)}. It has read `;
+  if (t.read) { its(replies(t.read)); facts.append(" and nothing else."); } else { facts.append("nothing. It will only ever read the "); its("replies to its birth post"); facts.append("."); }
   if (t.rehearsal) $(".small").textContent = "A rehearsal with replies we made up";
   if (!t.read) { $("#note").textContent = "It can't say anything yet. It doesn't know a single letter."; $("#start").hidden = $("#twin").hidden = true; }
   else {
