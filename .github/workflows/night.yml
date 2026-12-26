@@ -1,0 +1,41 @@
+# It reads the replies and the page is made anew. The artifact with the page is deleted after a day.
+name: Night
+on:
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: "a number of made-up replies; empty for the real ones"
+        required: false
+concurrency:
+  group: night
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy==2.5.5
+      - run: python night.py ${{ inputs.rehearsal }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+          retention-days: 1
+  publish:
+    if: ${{ !inputs.rehearsal }}
+    needs: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.out.outputs.page_url }}
+    steps:
+      - id: out
+        uses: actions/deploy-pages@v5
