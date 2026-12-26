@@ -6,6 +6,10 @@ on:
       rehearsal:
         description: "a number of made-up replies; empty for the real ones"
         required: false
+      show:
+        description: "put the rehearsal on the page"
+        type: boolean
+        default: false
 concurrency:
   group: night
 permissions:
@@ -26,7 +30,7 @@ jobs:
           path: site
           retention-days: 1
   publish:
-    if: ${{ !inputs.rehearsal }}
+    if: ${{ !inputs.rehearsal || inputs.show }}
     needs: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
