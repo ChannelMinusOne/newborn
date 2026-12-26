@@ -2,8 +2,9 @@
 # and what the model starts with. Then the first page is made, with nothing read.
 name: Birth
 on:
-  schedule:
-    - cron: "15 23 31 12 *"
+  # The timer is off for now: nothing here should start on its own.
+  # schedule:
+  #   - cron: "15 23 31 12 *"
   workflow_dispatch:
     inputs:
       moment:
