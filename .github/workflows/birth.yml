@@ -1,9 +1,17 @@
-# Runs once, on January 1, 2027: writes down the public random number of 00:00:00 UTC and what the model starts with.
+# Runs once: wakes up on December 31, waits for midnight UTC, writes down the public random number of 00:00:00
+# and what the model starts with. Then the first page is made, with nothing read.
 name: Birth
 on:
+  schedule:
+    - cron: "15 23 31 12 *"
   workflow_dispatch:
+    inputs:
+      moment:
+        description: "a test with another moment (unix time); the result goes to the branch test"
+        required: false
 permissions:
   contents: write
+  actions: write
 jobs:
   birth:
     runs-on: ubuntu-24.04
@@ -14,8 +22,13 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -q numpy==2.5.5
-      - run: test ! -e birth.json && python birth.py && cat birth.json
-      - run: |
+      - run: test ! -e birth.json && python birth.py ${{ inputs.moment }} && cat birth.json
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TEST: ${{ inputs.moment }}
+        run: |
           git config user.name "newborn"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add birth.json && git commit -m "Born" && git push
+          git add birth.json && git commit -m "Born"
+          if [ -n "$TEST" ]; then git push -f origin HEAD:refs/heads/test; gh workflow run night.yml -f rehearsal=3
+          else git push; gh workflow run night.yml; fi

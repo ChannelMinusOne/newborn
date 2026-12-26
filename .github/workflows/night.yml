@@ -1,6 +1,8 @@
 # It reads the replies and the page is made anew. The artifact with the page is deleted after a day.
 name: Night
 on:
+  schedule:
+    - cron: "10 1 * 1-11 *"               # not in December: it isn't born yet
   workflow_dispatch:
     inputs:
       rehearsal:
